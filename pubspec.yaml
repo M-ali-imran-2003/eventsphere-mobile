@@ -1,0 +1,53 @@
+name: eventsphere_mobile
+description: "EventSphere attendee & organizer mobile app (Flutter)"
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- Networking ---
+  dio: ^5.4.3                 # HTTP client used for all backend API calls
+  pretty_dio_logger: ^1.3.1   # readable request/response logs in debug mode
+
+  # --- State management ---
+  flutter_riverpod: ^2.5.1
+
+  # --- Routing ---
+  go_router: ^14.2.0
+
+  # --- Env / config ---
+  flutter_dotenv: ^5.1.0      # loads values from .env at runtime
+
+  # --- Secure local storage (JWT, refresh token) ---
+  flutter_secure_storage: ^9.2.2
+
+  # --- QR ---
+  qr_flutter: ^4.1.0          # rendering tickets' own QR
+  mobile_scanner: ^5.2.3      # organizer-side camera QR scanning
+
+  # --- Location (for scan geofencing, matches backend lat/lon check) ---
+  geolocator: ^12.0.0
+
+  # --- Models / utils ---
+  equatable: ^2.0.5
+  intl: ^0.19.0
+  logger: ^2.4.0
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - .env
+    - assets/images/
+    - assets/icons/
