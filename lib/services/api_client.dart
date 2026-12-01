@@ -1,27 +1,28 @@
 import 'package:dio/dio.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../config/env_config.dart';
+import '../constants/api_endpoints.dart';
 import '../constants/app_constants.dart';
 import 'storage_service.dart';
 
-/// Single shared Dio instance for the whole app. Every *_service.dart
-/// file takes this in via the constructor instead of creating its own
-/// Dio — keeps base URL, timeouts, auth header, and logging consistent.
+/// Single shared Dio for the whole app. Adds the JWT to every request and
+/// silently refreshes it when the backend answers 401.
 class ApiClient {
   ApiClient({StorageService? storageService})
       : _storage = storageService ?? StorageService() {
-    dio = Dio(
-      BaseOptions(
-        baseUrl: EnvConfig.apiBaseUrl,
-        connectTimeout: EnvConfig.connectTimeout,
-        receiveTimeout: EnvConfig.receiveTimeout,
-        headers: {'Content-Type': 'application/json'},
-      ),
+    final options = BaseOptions(
+      baseUrl: EnvConfig.apiBaseUrl,
+      connectTimeout: EnvConfig.connectTimeout,
+      receiveTimeout: EnvConfig.receiveTimeout,
+      headers: {'Content-Type': 'application/json'},
     );
 
-    // Attach the stored JWT (if any) to every request.
+    dio = Dio(options);
+    // No interceptors: used for the refresh call and for retrying a request.
+    _plainDio = Dio(options);
+
     dio.interceptors.add(
-      InterceptorsWrapper(
+      QueuedInterceptorsWrapper(
         onRequest: (options, handler) async {
           final token = await _storage.read(AppConstants.storageAccessTokenKey);
           if (token != null && token.isNotEmpty) {
@@ -29,7 +30,30 @@ class ApiClient {
           }
           handler.next(options);
         },
-        // TODO: on 401, clear the stored token and route back to login.
+        onError: (error, handler) async {
+          final path = error.requestOptions.path;
+          final isAuthCall = path == ApiEndpoints.login || path == ApiEndpoints.refresh;
+
+          if (error.response?.statusCode != 401 || isAuthCall) {
+            return handler.next(error);
+          }
+
+          final refreshed = await _tryRefresh();
+          if (!refreshed) {
+            await _storage.clearAll();
+            return handler.next(error);
+          }
+
+          final newToken = await _storage.read(AppConstants.storageAccessTokenKey);
+          final retry = error.requestOptions;
+          retry.headers['Authorization'] = 'Bearer $newToken';
+          try {
+            final response = await _plainDio.fetch(retry);
+            return handler.resolve(response);
+          } on DioException catch (e) {
+            return handler.next(e);
+          }
+        },
       ),
     );
 
@@ -42,4 +66,22 @@ class ApiClient {
 
   final StorageService _storage;
   late final Dio dio;
+  late final Dio _plainDio;
+
+  Future<bool> _tryRefresh() async {
+    final refreshToken = await _storage.read(AppConstants.storageRefreshTokenKey);
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+    try {
+      final response = await _plainDio.post(
+        ApiEndpoints.refresh,
+        data: {'refreshToken': refreshToken},
+      );
+      final data = response.data as Map<String, dynamic>;
+      await _storage.write(AppConstants.storageAccessTokenKey, data['accessToken'] as String);
+      await _storage.write(AppConstants.storageRefreshTokenKey, data['refreshToken'] as String);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }

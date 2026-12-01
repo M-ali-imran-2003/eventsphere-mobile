@@ -10,19 +10,18 @@ final authServiceProvider = Provider<AuthService>((ref) {
   );
 });
 
-/// Holds the currently logged-in user (or null). Call
-/// `.login(...)` / `.logout()` on it from the login screen.
+/// Holds the logged-in organizer (or null).
 final authControllerProvider =
-    AsyncNotifierProvider<AuthController, UserModel?>(AuthController.new);
+AsyncNotifierProvider<AuthController, UserModel?>(AuthController.new);
 
 class AuthController extends AsyncNotifier<UserModel?> {
   @override
-  Future<UserModel?> build() async => null; // TODO: load cached session on app start
+  Future<UserModel?> build() => ref.read(authServiceProvider).restoreSession();
 
-  Future<void> login({required String email, required String password}) async {
+  Future<void> login({required String username, required String password}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(
-      () => ref.read(authServiceProvider).login(email: email, password: password),
+          () => ref.read(authServiceProvider).login(username: username, password: password),
     );
   }
 
