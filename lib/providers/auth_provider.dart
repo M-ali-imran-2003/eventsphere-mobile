@@ -16,7 +16,13 @@ AsyncNotifierProvider<AuthController, UserModel?>(AuthController.new);
 
 class AuthController extends AsyncNotifier<UserModel?> {
   @override
-  Future<UserModel?> build() => ref.read(authServiceProvider).restoreSession();
+  Future<UserModel?> build() {
+    // If the token refresh fails anywhere in the app, go back to logged-out.
+    ref.listen<int>(sessionExpiredProvider, (_, __) {
+      state = const AsyncData(null);
+    });
+    return ref.read(authServiceProvider).restoreSession();
+  }
 
   Future<void> login({required String username, required String password}) async {
     state = const AsyncLoading();

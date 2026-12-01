@@ -64,21 +64,25 @@ lib/
 - Tokens only through `StorageService` (secure storage), never SharedPreferences.
 - Show backend errors to users with `apiErrorMessage(error)`.
 - One model = one file.
+- Full-screen pages use `AppScaffold`. Tab screens inside `MainShell` use a plain `Scaffold(backgroundColor: Colors.transparent)`.
+- User feedback only through `AppMessage` (success/error/info/confirm), never raw SnackBars.
+- Colors only from `AppColors`, never hardcoded hex in screens.
 
 ## Status
 
 Working:
-- Organizer login (`auth_service.dart`, `auth_provider.dart`, `login_screen.dart`)
-- Organizer-only role check
-- Auto token refresh on 401 (`api_client.dart`)
-- Session restore from secure storage (`AuthService.restoreSession`)
-- Full organizer endpoint list in `api_endpoints.dart`
+- Organizer login, organizer-only role check, auto token refresh, session restore
+- Router redirects: logged out goes to login, logged in goes to dashboard, session expiry logs out
+- Theme: web-panel brand palette + Outfit font, light and dark, gradient background
+- Reusable UI: `AppScaffold`, `AppBackground`, `AppCard`, `AppMessage` (snackbars + confirm dialog)
+- Bottom navigation shell: Dashboard, Events, Wallet, Profile
+- Profile with sign out
 
 Known gaps / TODO:
-- Router has no login redirect yet; app always opens on the login screen.
-- `event_service.dart` and `event_model.dart` are old placeholders (replaced on Day 2).
-- `register_screen.dart` is a leftover stub (registration happens on the web).
-- Theme colors/fonts are placeholders until the web panel's values are applied.
+- Dashboard, Events and Wallet tabs are placeholders (real data from Day 3)
+- Old attendee-side screens/services (event_service, ticket_service, checkout_service, register_screen) are unused leftovers, removed or replaced as we go
+- Old scan/attendance screens exist but are not yet connected to the new endpoints
+- `AppTextStyles` still uses fixed light-mode text colors (new screens use the theme text styles)
 
 ## Roadmap
 
@@ -105,6 +109,7 @@ Backend work needed: a Firebase project, an endpoint to register the device toke
 
 - Day 1: Fixed login to match the backend (username + password, accessToken/refreshToken, ORGANIZER only). Added token refresh, session restore, `api_error.dart`, full organizer endpoint constants, Android manifest setup, updated `.env.example` and this README.
 - Day 1 (later): Removed the app-side check-in radius setting (backend is the source of truth). Planned FCM/WebSocket use cases for Week 3.
+- Day 2: Applied web-panel theme (brand palette, Outfit, light/dark, gradient). Added AppMessage, AppScaffold, AppCard, router redirect with splash and session-expiry logout, bottom-nav shell, profile with sign out, restyled login.
 
 ## Git workflow
 
