@@ -10,7 +10,7 @@ class EnvConfig {
   static Future<void> load() => dotenv.load(fileName: '.env');
 
   static String get apiBaseUrl =>
-      dotenv.get('API_BASE_URL', fallback: 'http://10.0.2.2:8080/api');
+      dotenv.get('API_BASE_URL', fallback: 'http://localhost:8080/api');
 
   static Duration get connectTimeout => Duration(
         milliseconds:
@@ -25,8 +25,4 @@ class EnvConfig {
   static bool get enableApiLogging =>
       dotenv.get('ENABLE_API_LOGGING', fallback: 'true').toLowerCase() == 'true';
 
-  static double get checkinAllowedRadiusMeters => double.tryParse(
-        dotenv.get('CHECKIN_ALLOWED_RADIUS_METERS', fallback: '300'),
-      ) ??
-      300;
 }
