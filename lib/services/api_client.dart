@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../config/env_config.dart';
 import '../constants/api_endpoints.dart';
@@ -8,7 +9,7 @@ import 'storage_service.dart';
 /// Single shared Dio for the whole app. Adds the JWT to every request and
 /// silently refreshes it when the backend answers 401.
 class ApiClient {
-  ApiClient({StorageService? storageService})
+  ApiClient({StorageService? storageService, this.onSessionExpired})
       : _storage = storageService ?? StorageService() {
     final options = BaseOptions(
       baseUrl: EnvConfig.apiBaseUrl,
@@ -41,6 +42,7 @@ class ApiClient {
           final refreshed = await _tryRefresh();
           if (!refreshed) {
             await _storage.clearAll();
+            onSessionExpired?.call();
             return handler.next(error);
           }
 
@@ -65,6 +67,10 @@ class ApiClient {
   }
 
   final StorageService _storage;
+
+  /// Called when the refresh token also failed, so the app can log out.
+  final VoidCallback? onSessionExpired;
+
   late final Dio dio;
   late final Dio _plainDio;
 

@@ -6,6 +6,13 @@ import '../services/storage_service.dart';
 /// than each constructing their own ApiClient/storage instance.
 final storageServiceProvider = Provider<StorageService>((ref) => StorageService());
 
+/// Bumped by ApiClient when the refresh token fails.
+/// AuthController listens to it and logs the user out.
+final sessionExpiredProvider = StateProvider<int>((ref) => 0);
+
 final apiClientProvider = Provider<ApiClient>((ref) {
-  return ApiClient(storageService: ref.watch(storageServiceProvider));
+  return ApiClient(
+    storageService: ref.watch(storageServiceProvider),
+    onSessionExpired: () => ref.read(sessionExpiredProvider.notifier).state++,
+  );
 });
