@@ -44,6 +44,13 @@ class EventListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Events')),
+      floatingActionButton: orgAsync.valueOrNull == null
+          ? null
+          : FloatingActionButton.extended(
+        onPressed: () => context.pushNamed(AppRoutes.createEvent),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('New event'),
+      ),
       body: orgAsync.when(
         skipLoadingOnReload: true,
         loading: () => const LoadingIndicator(),
@@ -91,7 +98,7 @@ class EventListScreen extends ConsumerWidget {
                 onRefresh: () => _refresh(ref),
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                   itemCount: events.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
