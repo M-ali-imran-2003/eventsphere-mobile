@@ -3,11 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/event_provider.dart';
 import '../../providers/organization_provider.dart';
 import '../../utils/api_error.dart';
-import '../../utils/app_message.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/event_card.dart';
 import '../../widgets/loading_indicator.dart';
+import 'package:go_router/go_router.dart';
+import '../../routes/app_router.dart';
 
 class EventListScreen extends ConsumerWidget {
   const EventListScreen({super.key});
@@ -97,9 +98,9 @@ class EventListScreen extends ConsumerWidget {
                     final event = events[index];
                     return EventCard(
                       event: event,
-                      onTap: () => AppMessage.info(
-                        context,
-                        'Event details arrive on Day 4',
+                      onTap: () => context.pushNamed(
+                        AppRoutes.eventDetail,
+                        pathParameters: {'eventId': event.id},
                       ),
                     );
                   },

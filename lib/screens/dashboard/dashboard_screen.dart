@@ -5,10 +5,12 @@ import '../../providers/event_provider.dart';
 import '../../providers/organization_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/api_error.dart';
-import '../../utils/app_message.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/event_card.dart';
+import '../../widgets/app_avatar.dart';
+import 'package:go_router/go_router.dart';
+import '../../routes/app_router.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -51,10 +53,9 @@ class DashboardScreen extends ConsumerWidget {
             AppCard(
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    radius: 26,
-                    backgroundColor: AppColors.brand100,
-                    child: Icon(Icons.business_rounded, color: AppColors.brand700),
+                  AppAvatar(
+                    imageUrl: org?.imageUrl,
+                    fallbackIcon: Icons.business_rounded,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -161,7 +162,10 @@ class DashboardScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               EventCard(
                 event: upcoming.first,
-                onTap: () => AppMessage.info(context, 'Event details arrive on Day 4'),
+                onTap: () => context.pushNamed(
+                  AppRoutes.eventDetail,
+                  pathParameters: {'eventId': upcoming.first.id},
+                ),
               ),
             ],
           ],

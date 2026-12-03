@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../models/event_model.dart';
+import '../../providers/event_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/api_error.dart';
+import '../../utils/app_message.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/error_view.dart';
+import '../../widgets/loading_indicator.dart';
+import '../../widgets/status_chip.dart';
+
+class EventDetailScreen extends ConsumerStatefulWidget {
+  const EventDetailScreen({super.key, required this.eventId});
+
+  final String eventId;
+
+  @override
+  ConsumerState<EventDetailScreen> createState() => _EventDetailScreenState();
+}
+
+class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
+  bool _busy = false;
+
+  Future<void> _togglePublish(EventModel event) async {
+    final publishing = !event.isPublished;
+
+    if (!publishing) {
+      final confirmed = await AppMessage.confirm(
+        context,
+        title: 'Unpublish event?',
+        message: 'The event will be hidden from buyers and moved back to draft.',
+        confirmText: 'Unpublish',
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final service = ref.read(eventServiceProvider);
+      if (publishing) {
+        await service.publishEvent(event.id);
+      } else {
+        await service.unpublishEvent(event.id);
+      }
+      ref.invalidate(eventDetailProvider(widget.eventId));
+      ref.invalidate(orgEventsProvider);
+      if (!mounted) return;
+      AppMessage.success(
+        context,
+        publishing ? 'Event published' : 'Event moved back to draft',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppMessage.error(context, apiErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eventAsync = ref.watch(eventDetailProvider(widget.eventId));
+
+    return AppScaffold(
+      appBar: AppBar(title: const Text('Event details')),
+      body: eventAsync.when(
+        skipLoadingOnReload: true,
+        loading: () => const LoadingIndicator(),
+        error: (e, _) => ErrorView(
+          message: apiErrorMessage(e),
+          onRetry: () => ref.invalidate(eventDetailProvider(widget.eventId)),
+        ),
+        data: (event) => _buildBody(context, event),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, EventModel event) {
+    final textTheme = Theme.of(context).textTheme;
+    final canToggle = event.status != 'CANCELLED';
+    final place = [event.city, event.state, event.country]
+        .where((s) => s.isNotEmpty)
+        .join(', ');
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _Cover(imageUrl: event.imageUrl),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                event.title,
+                style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 8),
+            StatusChip(status: event.status),
+          ],
+        ),
+        if (event.categoryName != null && event.categoryName!.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(event.categoryName!, style: textTheme.bodyMedium),
+        ],
+        const SizedBox(height: 16),
+        _InfoCard(
+          icon: Icons.calendar_today_rounded,
+          title: 'When',
+          lines: [
+            'Starts: ${formatEventDate(event.startDateTime)}',
+            'Ends: ${formatEventDate(event.endDateTime)}',
+          ],
+        ),
+        const SizedBox(height: 12),
+        _InfoCard(
+          icon: Icons.location_on_rounded,
+          title: 'Where',
+          lines: [
+            if (event.venue.isNotEmpty) event.venue,
+            if (event.address.isNotEmpty) event.address,
+            if (place.isNotEmpty) place,
+          ],
+        ),
+        if (event.description.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _InfoCard(
+            icon: Icons.notes_rounded,
+            title: 'About',
+            lines: [event.description],
+          ),
+        ],
+        if (event.tags.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: event.tags.map((t) => Chip(label: Text(t))).toList(),
+          ),
+        ],
+        const SizedBox(height: 24),
+        if (canToggle) ...[
+          if (!event.isPublished)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'To publish, the event needs at least one ticket tier and a '
+                    'landing page (designed on the web panel).',
+                textAlign: TextAlign.center,
+                style: textTheme.bodySmall,
+              ),
+            ),
+          if (event.isPublished)
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _togglePublish(event),
+              icon: const Icon(Icons.visibility_off_rounded),
+              label: Text(_busy ? 'Please wait...' : 'Unpublish event'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            )
+          else
+            ElevatedButton.icon(
+              onPressed: _busy ? null : () => _togglePublish(event),
+              icon: const Icon(Icons.public_rounded),
+              label: Text(_busy ? 'Please wait...' : 'Publish event'),
+            ),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Container(
+      height: 200,
+      width: double.infinity,
+      color: AppColors.brand100,
+      child: const Icon(Icons.event_rounded, size: 56, color: AppColors.brand600),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: (imageUrl == null || imageUrl!.isEmpty)
+          ? placeholder
+          : SizedBox(
+        height: 200,
+        width: double.infinity,
+        child: Image.network(
+          imageUrl!,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder,
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.icon, required this.title, required this.lines});
+
+  final IconData icon;
+  final String title;
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return AppCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.brand600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                for (final line in lines)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(line, style: textTheme.bodyMedium),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
