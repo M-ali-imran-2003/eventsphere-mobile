@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
-import '../../theme/app_colors.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_message.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/app_logo.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -64,11 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(
-                        Icons.event_available_rounded,
-                        size: 56,
-                        color: AppColors.brand700,
-                      ),
+                      const Center(child: AppLogo(height: 64)),
                       const SizedBox(height: 12),
                       Text(
                         'Welcome back',

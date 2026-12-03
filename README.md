@@ -18,6 +18,7 @@ Notes:
 - `.env` is gitignored and bundled as an asset: after changing it, STOP the app and run again (hot reload does not pick it up; if it still looks stale, run `flutter clean`).
 - Android main manifest has the INTERNET permission and `usesCleartextTraffic="true"` (needed for plain http during development).
 - Outfit font loads through `google_fonts` (needs internet on first run).
+- Logo files: `assets/images/logo_color.png` (light mode) and `assets/images/logo_white.png` (dark mode). After changing them run `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`, then uninstall and reinstall the app. Config lives at the bottom of `pubspec.yaml`. Icon files (`app_icon*.png`) and splash files (`splash_logo_*.png`) are padded versions made for Android's icon/splash masks; the raw logos are only used inside the app (`AppLogo`).
 
 ## Backend facts (verified from the backend repo)
 
@@ -37,6 +38,8 @@ Notes:
 - Image URLs (organization `imageUrl`, user `profilePic`, event `imageUrl`) are full public Supabase URLs; the app loads them directly with `Image.network` (no base URL needed).
 - Publish (`POST /event/publish/{id}`) fails unless the event has at least one ticket tier AND a landing page (built on the web). Unpublish moves the event back to DRAFT. Both return plain text; errors come as `{ message }`.
 - User profile: `GET /users/get-profile` returns name, username, email, phoneNo, profilePic (CNIC is intentionally not used in the app).
+- Create event: `POST /event/create-draft/{orgId}` with JSON `{ title, categoryId, startDatetime, endDatetime }` (note: lowercase "t" in `...Datetime`, ISO local time without zone). Start and end must be in the future, end after start, title unique per organization, only the organization OWNER can create. Returns plain text "Event Draft Created" (no event id).
+- Categories: `GET /categories/get-active-categories` returns `[{ id, name, code, status }]`.
 
 ## Project structure
 
@@ -78,6 +81,8 @@ lib/
 - Every data screen handles loading (`LoadingIndicator`), error (`ErrorView` with retry), and empty (`EmptyView`) states, and supports pull-to-refresh.
 - Every day's work ends with: `flutter analyze` clean, README updated, PR to `main`.
 - Remote images (avatars, covers) always go through `AppAvatar` or an `Image.network` with an `errorBuilder` placeholder.
+- Logo only through `AppLogo` (picks colored/white by theme). Used on splash and login only.
+- Forms: validate with `Validators`, show backend errors with `AppMessage.error(apiErrorMessage(e))`, disable the submit button while submitting.
 
 ## Auth and navigation (how it works)
 
@@ -94,12 +99,13 @@ Working:
 - Organization lookup, events list (real data), dashboard with stats and next event
 - Event details screen with publish / unpublish (backend rules shown as messages)
 - Organization image on the dashboard; profile screen with real user photo and details, plus organization card
+- Logo on app icon, native startup screen, in-app splash and login (light/dark variants)
+- Create event (draft) form with category dropdown and date/time pickers
 
 Known gaps / TODO:
 - Wallet tab is a placeholder
 - Old scanner screens/services are stubs from the original skeleton, rebuilt on Day 10-11
 - `register_screen.dart` is a leftover (registration happens on the web)
-- Logo PNGs (colored + white) to be added to the splash/login screens (`assets/images/`, already registered in pubspec)
 - Light mode looks a bit flatter than the web panel; tune glows/cards in `app_background.dart`, `app_card.dart`, `app_colors.dart` during polish
 
 ## Roadmap (day by day, about 3 hours per day)
@@ -110,8 +116,8 @@ Known gaps / TODO:
 | 2     | Theme, router redirect, bottom navigation                      | Done   |
 | 3     | Organization, events list, real dashboard, cleanup             | Done   |
 | 4     | Event details, publish / unpublish, org and profile images     | Done   |
-| 5     | Create event form                                              | Next   |
-| 6     | Edit event, categories, image upload                           |        |
+| 5     | Logo (icon, splash, login) + create event form                 | Done   |
+| 6     | Edit event, categories, image upload                           | Next   |
 | 7     | Ticket tiers                                                   |        |
 | 8     | Discount codes                                                 |        |
 | 9     | Orders and attendee list                                       |        |
@@ -160,6 +166,7 @@ If two people work in parallel, split by area (for example events + tiers vs sca
 - Day 2: Web-panel theme (brand palette, Outfit, light/dark, gradient). AppMessage, AppScaffold, AppCard, router redirect with splash and session-expiry logout, bottom-nav shell, profile with sign out, restyled login.
 - Day 3: Organization model/service/provider, EventModel matched to backend EventDTO, events list with cards/status chips/pull-to-refresh, real dashboard stats, ErrorView/EmptyView, removed old attendee-side files.
 - Day 4: Added AppAvatar, ProfileModel/service/provider, real profile screen (photo, details, organization card), organization image on the dashboard, event details screen with publish/unpublish, event card taps open the details.
+- Day 5: Added logo (app icon, native splash, in-app splash, login) with light/dark variants, AppLogo widget, category model/service/provider, create-draft event form with date/time pickers, New event button on the Events tab. Fixed icon/splash cropping with padded assets (adaptive icon foreground, monochrome themed icon, Android 12 splash).
 
 ## Git workflow
 

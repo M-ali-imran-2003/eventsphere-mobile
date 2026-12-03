@@ -24,6 +24,27 @@ class EventService {
     return EventModel.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Creates a DRAFT event. The backend returns plain text (no event id).
+  /// Rules: start/end must be in the future, end after start, title unique
+  /// in the organization, and only the organization OWNER can create.
+  Future<void> createDraftEvent({
+    required String organizationId,
+    required String title,
+    required String categoryId,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    await _dio.post(
+      ApiEndpoints.createDraft(organizationId),
+      data: {
+        'title': title,
+        'categoryId': categoryId,
+        'startDatetime': start.toIso8601String(),
+        'endDatetime': end.toIso8601String(),
+      },
+    );
+  }
+
   /// Backend rule: needs at least one ticket tier and a landing page,
   /// otherwise it returns an error message that we show to the user.
   Future<void> publishEvent(String eventId) async {
