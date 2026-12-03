@@ -11,7 +11,7 @@ import '../screens/scanner/attendance_roster_screen.dart';
 import '../screens/scanner/scan_ticket_screen.dart';
 import '../screens/shell/main_shell.dart';
 import '../screens/splash/splash_screen.dart';
-
+import '../screens/events/event_list_screen.dart';
 /// Route names centralized here so screens navigate via
 /// context.goNamed(AppRoutes.xyz) instead of hardcoded path strings.
 class AppRoutes {
@@ -79,11 +79,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(
               path: '/events',
               name: AppRoutes.events,
-              builder: (c, s) => const ComingSoonScreen(
-                title: 'Events',
-                icon: Icons.event_rounded,
-                message: 'Your events, create and edit screens arrive on Day 3.',
-              ),
+              builder: (c, s) => const EventListScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [
