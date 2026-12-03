@@ -12,6 +12,7 @@ import '../screens/scanner/scan_ticket_screen.dart';
 import '../screens/shell/main_shell.dart';
 import '../screens/splash/splash_screen.dart';
 import '../screens/events/event_list_screen.dart';
+import '../screens/events/event_detail_screen.dart';
 /// Route names centralized here so screens navigate via
 /// context.goNamed(AppRoutes.xyz) instead of hardcoded path strings.
 class AppRoutes {
@@ -101,6 +102,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ]),
         ],
+      ),
+      GoRoute(
+        path: '/events/:eventId',
+        name: AppRoutes.eventDetail,
+        builder: (c, s) => EventDetailScreen(eventId: s.pathParameters['eventId']!),
       ),
       // Organizer-only pages outside the tabs (old screens, replaced later).
       GoRoute(

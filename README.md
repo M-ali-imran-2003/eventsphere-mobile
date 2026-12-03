@@ -34,6 +34,9 @@ Notes:
 - Organizer signup is a 3-step OTP flow on the backend. Not in the app; organizers sign up on the web.
 - Check-in distance is validated only by the backend (`DISTANCE_RADIUS`). The app sends the phone's latitude/longitude and shows the result or error. No radius setting in the app.
 - Payment is a mock on the backend (`MockPaymentServiceImpl`). No WebSocket or FCM in the backend yet.
+- Image URLs (organization `imageUrl`, user `profilePic`, event `imageUrl`) are full public Supabase URLs; the app loads them directly with `Image.network` (no base URL needed).
+- Publish (`POST /event/publish/{id}`) fails unless the event has at least one ticket tier AND a landing page (built on the web). Unpublish moves the event back to DRAFT. Both return plain text; errors come as `{ message }`.
+- User profile: `GET /users/get-profile` returns name, username, email, phoneNo, profilePic (CNIC is intentionally not used in the app).
 
 ## Project structure
 
@@ -74,6 +77,7 @@ lib/
 - Full-screen pages use `AppScaffold`. Tab screens inside `MainShell` use `Scaffold(backgroundColor: Colors.transparent)`.
 - Every data screen handles loading (`LoadingIndicator`), error (`ErrorView` with retry), and empty (`EmptyView`) states, and supports pull-to-refresh.
 - Every day's work ends with: `flutter analyze` clean, README updated, PR to `main`.
+- Remote images (avatars, covers) always go through `AppAvatar` or an `Image.network` with an `errorBuilder` placeholder.
 
 ## Auth and navigation (how it works)
 
@@ -88,10 +92,11 @@ Working:
 - Organizer login, organizer-only check, token refresh, session restore, sign out
 - Brand theme (light + dark), gradient background, reusable UI widgets
 - Organization lookup, events list (real data), dashboard with stats and next event
+- Event details screen with publish / unpublish (backend rules shown as messages)
+- Organization image on the dashboard; profile screen with real user photo and details, plus organization card
 
 Known gaps / TODO:
 - Wallet tab is a placeholder
-- Tapping an event only shows an info message (details screen is Day 4)
 - Old scanner screens/services are stubs from the original skeleton, rebuilt on Day 10-11
 - `register_screen.dart` is a leftover (registration happens on the web)
 - Logo PNGs (colored + white) to be added to the splash/login screens (`assets/images/`, already registered in pubspec)
@@ -99,29 +104,29 @@ Known gaps / TODO:
 
 ## Roadmap (day by day, about 3 hours per day)
 
-| Day | Work | Status |
-|---|---|---|
-| 1 | Login fix, token refresh, endpoints | Done |
-| 2 | Theme, router redirect, bottom navigation | Done |
-| 3 | Organization, events list, real dashboard, cleanup | Done |
-| 4 | Event details, publish / unpublish | Next |
-| 5 | Create event form | |
-| 6 | Edit event, categories, image upload | |
-| 7 | Ticket tiers | |
-| 8 | Discount codes | |
-| 9 | Orders and attendee list | |
-| 10 | QR scanner (camera, location permission) | |
-| 11 | Scanner polish, check-in roster | |
-| 12 | Wallet | |
-| 13 | Analytics screens | |
-| 14 | Sub-events and sponsors | |
-| 15 | Profile, organization info, email broadcasts | |
-| 16 | FCM part 1 (Firebase setup, backend endpoint for device token) | |
-| 17 | FCM part 2 (new purchase, sold-out, wallet alerts) | |
-| 18 | WebSocket live counter (optional) | |
-| 19 | Polish, light-mode tuning, logo, empty/error states | |
-| 20 | Full testing, demo flow, final README | |
-| 21-24 | Buffer | |
+| Day   | Work                                                           | Status |
+|-------|----------------------------------------------------------------|--------|
+| 1     | Login fix, token refresh, endpoints                            | Done   |
+| 2     | Theme, router redirect, bottom navigation                      | Done   |
+| 3     | Organization, events list, real dashboard, cleanup             | Done   |
+| 4     | Event details, publish / unpublish, org and profile images     | Done   |
+| 5     | Create event form                                              | Next   |
+| 6     | Edit event, categories, image upload                           |        |
+| 7     | Ticket tiers                                                   |        |
+| 8     | Discount codes                                                 |        |
+| 9     | Orders and attendee list                                       |        |
+| 10    | QR scanner (camera, location permission)                       |        |
+| 11    | Scanner polish, check-in roster                                |        |
+| 12    | Wallet                                                         |        |
+| 13    | Analytics screens                                              |        |
+| 14    | Sub-events and sponsors                                        |        |
+| 15    | Profile, organization info, email broadcasts                   |        |
+| 16    | FCM part 1 (Firebase setup, backend endpoint for device token) |        |
+| 17    | FCM part 2 (new purchase, sold-out, wallet alerts)             |        |
+| 18    | WebSocket live counter (optional)                              |        |
+| 19    | Polish, light-mode tuning, logo, empty/error states            |        |
+| 20    | Full testing, demo flow, final README                          |        |
+| 21-24 | Buffer                                                         |        |
 
 If time gets short, cut in this order: Day 18 (WebSocket), Day 14 (sub-events/sponsors), Day 15 (email broadcasts).
 Never cut: events, tiers, orders, scanner, wallet, FCM purchase alert (this is the demo).
@@ -154,6 +159,7 @@ If two people work in parallel, split by area (for example events + tiers vs sca
 - Day 1 (later): Removed the app-side check-in radius setting (backend is the source of truth). Planned FCM/WebSocket use cases.
 - Day 2: Web-panel theme (brand palette, Outfit, light/dark, gradient). AppMessage, AppScaffold, AppCard, router redirect with splash and session-expiry logout, bottom-nav shell, profile with sign out, restyled login.
 - Day 3: Organization model/service/provider, EventModel matched to backend EventDTO, events list with cards/status chips/pull-to-refresh, real dashboard stats, ErrorView/EmptyView, removed old attendee-side files.
+- Day 4: Added AppAvatar, ProfileModel/service/provider, real profile screen (photo, details, organization card), organization image on the dashboard, event details screen with publish/unpublish, event card taps open the details.
 
 ## Git workflow
 

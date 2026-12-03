@@ -14,3 +14,9 @@ final orgEventsProvider = FutureProvider.autoDispose<List<EventModel>>((ref) asy
   if (org == null) return [];
   return ref.watch(eventServiceProvider).getOrgEvents(org.id);
 });
+
+/// One event by id (used by the details screen).
+final eventDetailProvider =
+FutureProvider.autoDispose.family<EventModel, String>((ref, eventId) {
+  return ref.watch(eventServiceProvider).getEventById(eventId);
+});

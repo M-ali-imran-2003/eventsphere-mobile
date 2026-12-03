@@ -18,4 +18,20 @@ class EventService {
     events.sort((a, b) => b.startDateTime.compareTo(a.startDateTime));
     return events;
   }
+
+  Future<EventModel> getEventById(String eventId) async {
+    final response = await _dio.get(ApiEndpoints.orgEventById(eventId));
+    return EventModel.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Backend rule: needs at least one ticket tier and a landing page,
+  /// otherwise it returns an error message that we show to the user.
+  Future<void> publishEvent(String eventId) async {
+    await _dio.post(ApiEndpoints.publishEvent(eventId));
+  }
+
+  /// Moves the event back to DRAFT.
+  Future<void> unpublishEvent(String eventId) async {
+    await _dio.post(ApiEndpoints.unpublishEvent(eventId));
+  }
 }
