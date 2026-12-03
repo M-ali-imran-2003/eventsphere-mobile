@@ -67,8 +67,4 @@ class ApiEndpoints {
 
   // --- Analytics ---
   static String analytics(String eventId) => '/analytics/event/$eventId';
-
-  // --- TEMPORARY: used by the old event_service.dart, removed on Day 2 ---
-  static const String events = '/event/get-all-events';
-  static String eventById(String eventId) => '/event/get-org-event-by-id/$eventId';
 }

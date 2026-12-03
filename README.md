@@ -1,33 +1,39 @@
 # EventSphere Mobile (Flutter)
 
 Organizer app for EventSphere (FYP). Mirrors the organizer features of the web panel.
-Attendee/buyer screens are out of scope for now and only get built if time allows.
+Attendee/buyer screens are out of scope and only get built if time allows.
+Payments stay backend-only (buyers pay on the web); the app only shows orders and wallet results.
 
 ## Getting started
 
 1. Install Flutter (stable), run `flutter doctor`.
 2. `flutter pub get`
 3. Copy `.env.example` to `.env` and set `API_BASE_URL` to the backend server URL (must end with `/api`).
-    - Deployed backend: `https://YOUR-BACKEND-URL/api`
-    - Android emulator + local backend: `http://10.0.2.2:8080/api`
-    - Real phone + local backend: `http://YOUR-PC-LAN-IP:8080/api`
+   - Deployed backend: `https://YOUR-BACKEND-URL/api`
+   - Android emulator + local backend: `http://10.0.2.2:8080/api`
+   - Real phone + local backend: `http://YOUR-PC-LAN-IP:8080/api`
 4. `flutter run`
 
-`.env` is gitignored. Never commit it.
-Android main manifest already has the INTERNET permission and `usesCleartextTraffic="true"` (needed for plain http during development; can be removed when only https is used).
+Notes:
+- `.env` is gitignored and bundled as an asset: after changing it, STOP the app and run again (hot reload does not pick it up; if it still looks stale, run `flutter clean`).
+- Android main manifest has the INTERNET permission and `usesCleartextTraffic="true"` (needed for plain http during development).
+- Outfit font loads through `google_fonts` (needs internet on first run).
 
 ## Backend facts (verified from the backend repo)
 
-- Stack: Spring Boot, PostgreSQL, Redis, JWT. Swagger UI is enabled: `/swagger-ui/index.html`.
-- Base path: `/api`. Roles: `ADMIN`, `ORGANIZER`, `ATTENDEE`. This app only allows `ORGANIZER`.
+- Stack: Spring Boot, PostgreSQL, Redis, JWT. Swagger UI: `/swagger-ui/index.html`.
+- Base path `/api`. Roles: `ADMIN`, `ORGANIZER`, `ATTENDEE`. This app only allows `ORGANIZER`.
 - Login: `POST /auth/login` with `{ username, password }` (username OR email). Response: `{ accessToken, refreshToken, role }`.
-- Expired access token returns 401. App calls `POST /auth/refresh` with `{ refreshToken }`, which returns a new pair (refresh tokens rotate).
+- Access token is short-lived (about 5 minutes). Expired token returns 401. App calls `POST /auth/refresh` with `{ refreshToken }` and gets a new pair (refresh tokens rotate). `/api/auth/**` ignores the Authorization header.
 - Errors come as `{ message }` or `{ detail }`.
-- Organizer flow: `GET /organization/my-org` gives the organization id, then `GET /event/get-org-events/{orgId}`.
-- All organizer paths are listed in `lib/constants/api_endpoints.dart`.
-- Organizer signup is a 3-step OTP flow (`/auth/signup/initiate`, `/verify`, `/complete`). Not in the app yet; organizers sign up on the web.
-- Payment is currently a mock on the backend (`MockPaymentServiceImpl`). No WebSocket or FCM in the backend yet.
-- Check-in distance is validated only by the backend (`DISTANCE_RADIUS`). The app just sends the phone's latitude/longitude and shows the result or error. No radius setting in the app.
+- Organizer flow: `GET /organization/my-org` returns the organization (or an empty body if none), then `GET /event/get-org-events/{orgId}` returns a list of EventDTO. The org must be ACTIVE or the backend returns an error.
+- EventDTO fields: id, organizationName, categoryName, title, description, venue, imageUrl, address, city, state, country, lat, lon, startDateTime, endDateTime, status, layoutType, tags, typeSpecificData, createdAt, createdBy, modifiedAt, modifiedBy.
+- Event status values: DRAFT, PUBLISHED, ACTIVE, INACTIVE, CANCELLED. "Published" in the app = PUBLISHED or ACTIVE.
+- Organization fields used: id, name, email, imageUrl, status (ACTIVE/INACTIVE), pendingBalance.
+- All organizer paths are in `lib/constants/api_endpoints.dart`.
+- Organizer signup is a 3-step OTP flow on the backend. Not in the app; organizers sign up on the web.
+- Check-in distance is validated only by the backend (`DISTANCE_RADIUS`). The app sends the phone's latitude/longitude and shows the result or error. No radius setting in the app.
+- Payment is a mock on the backend (`MockPaymentServiceImpl`). No WebSocket or FCM in the backend yet.
 
 ## Project structure
 
@@ -36,62 +42,91 @@ Organized by type, not by feature.
 ```
 lib/
 ├── main.dart              # entry point, loads .env, starts the app
-├── app.dart               # MaterialApp.router + theme + riverpod scope
+├── app.dart               # MaterialApp.router + light/dark theme
 ├── config/                # typed access to .env values
 ├── constants/             # app constants + API endpoint paths
-├── theme/                 # colors, text styles, ThemeData
-├── utils/                 # validators, logger, api_error (error to message)
+├── theme/                 # AppColors (web-panel brand palette), AppTheme (Outfit, light/dark)
+├── utils/                 # validators, api_error, app_message, formatters
 ├── models/                # one file per model, plain classes with fromJson()
 ├── services/              # the ONLY layer that calls Dio (ApiClient, AuthService, ...)
 ├── providers/             # riverpod state, one file per concern
-├── screens/               # one subfolder per section (auth, events, tickets, checkout, scanner)
-├── widgets/               # reusable widgets used by 2+ screens
-└── routes/app_router.dart # all go_router routes
+├── screens/               # one subfolder per section (auth, shell, dashboard, events, ...)
+├── widgets/               # reusable widgets (AppScaffold, AppCard, EventCard, ErrorView, ...)
+└── routes/app_router.dart # routerProvider: all routes + auth redirect + bottom-nav shell
 ```
 
 ## Rules of thumb
 
 - New screen: its own file in `screens/<section>/`.
-- New model: its own file in `models/`, with `fromJson()` written by hand (no code generation).
+- New model: its own file in `models/`, `fromJson()` written by hand (no code generation).
 - Anything that calls the backend: a method in a file in `services/`. Screens and providers never call Dio directly.
 - New backend route: add it to `constants/api_endpoints.dart` first.
 - New state for a screen: a riverpod provider in `providers/`.
-- Widget used by 2+ screens goes in `widgets/`; otherwise keep it with its screen.
+- Widget used by 2+ screens goes in `widgets/`.
 
 ## Conventions
 
 - Don't call `Dio` or `dotenv` directly outside `services/` / `config/`.
 - Tokens only through `StorageService` (secure storage), never SharedPreferences.
-- Show backend errors to users with `apiErrorMessage(error)`.
-- One model = one file.
-- Full-screen pages use `AppScaffold`. Tab screens inside `MainShell` use a plain `Scaffold(backgroundColor: Colors.transparent)`.
-- User feedback only through `AppMessage` (success/error/info/confirm), never raw SnackBars.
-- Colors only from `AppColors`, never hardcoded hex in screens.
+- Show backend errors with `apiErrorMessage(error)`.
+- User feedback only through `AppMessage` (success / error / info / confirm), never raw SnackBars.
+- Colors only from `AppColors`, text from the theme (`Theme.of(context).textTheme`), no hardcoded hex in screens.
+- Full-screen pages use `AppScaffold`. Tab screens inside `MainShell` use `Scaffold(backgroundColor: Colors.transparent)`.
+- Every data screen handles loading (`LoadingIndicator`), error (`ErrorView` with retry), and empty (`EmptyView`) states, and supports pull-to-refresh.
+- Every day's work ends with: `flutter analyze` clean, README updated, PR to `main`.
+
+## Auth and navigation (how it works)
+
+- `authControllerProvider` holds the logged-in organizer (null = logged out). On app start it restores the session from secure storage.
+- `routerProvider` redirects: logged out goes to `/login`, logged in goes to `/dashboard`, `/splash` shows while restoring.
+- `ApiClient` adds the JWT, refreshes it on 401, and if refresh fails it clears storage and bumps `sessionExpiredProvider`, which logs the user out.
+- Bottom navigation (`MainShell`): Dashboard, Events, Wallet, Profile.
 
 ## Status
 
 Working:
-- Organizer login, organizer-only role check, auto token refresh, session restore
-- Router redirects: logged out goes to login, logged in goes to dashboard, session expiry logs out
-- Theme: web-panel brand palette + Outfit font, light and dark, gradient background
-- Reusable UI: `AppScaffold`, `AppBackground`, `AppCard`, `AppMessage` (snackbars + confirm dialog)
-- Bottom navigation shell: Dashboard, Events, Wallet, Profile
-- Profile with sign out
+- Organizer login, organizer-only check, token refresh, session restore, sign out
+- Brand theme (light + dark), gradient background, reusable UI widgets
+- Organization lookup, events list (real data), dashboard with stats and next event
 
 Known gaps / TODO:
-- Dashboard, Events and Wallet tabs are placeholders (real data from Day 3)
-- Old attendee-side screens/services (event_service, ticket_service, checkout_service, register_screen) are unused leftovers, removed or replaced as we go
-- Old scan/attendance screens exist but are not yet connected to the new endpoints
-- `AppTextStyles` still uses fixed light-mode text colors (new screens use the theme text styles)
+- Wallet tab is a placeholder
+- Tapping an event only shows an info message (details screen is Day 4)
+- Old scanner screens/services are stubs from the original skeleton, rebuilt on Day 10-11
+- `register_screen.dart` is a leftover (registration happens on the web)
+- Logo PNGs (colored + white) to be added to the splash/login screens (`assets/images/`, already registered in pubspec)
+- Light mode looks a bit flatter than the web panel; tune glows/cards in `app_background.dart`, `app_card.dart`, `app_colors.dart` during polish
 
-## Roadmap
+## Roadmap (day by day, about 3 hours per day)
 
-- Week 1: theme (match web panel), router redirect + organizer bottom navigation, dashboard, events (list, create, edit, publish)
-- Week 2: ticket tiers, sub-events, discounts, orders, attendees, QR check-in scanner
-- Week 3: wallet, FCM push notifications + live updates (payments stay backend-only; the app only shows orders and wallet results)
-- Week 4: polish, testing, FYP demo flow
+| Day | Work | Status |
+|---|---|---|
+| 1 | Login fix, token refresh, endpoints | Done |
+| 2 | Theme, router redirect, bottom navigation | Done |
+| 3 | Organization, events list, real dashboard, cleanup | Done |
+| 4 | Event details, publish / unpublish | Next |
+| 5 | Create event form | |
+| 6 | Edit event, categories, image upload | |
+| 7 | Ticket tiers | |
+| 8 | Discount codes | |
+| 9 | Orders and attendee list | |
+| 10 | QR scanner (camera, location permission) | |
+| 11 | Scanner polish, check-in roster | |
+| 12 | Wallet | |
+| 13 | Analytics screens | |
+| 14 | Sub-events and sponsors | |
+| 15 | Profile, organization info, email broadcasts | |
+| 16 | FCM part 1 (Firebase setup, backend endpoint for device token) | |
+| 17 | FCM part 2 (new purchase, sold-out, wallet alerts) | |
+| 18 | WebSocket live counter (optional) | |
+| 19 | Polish, light-mode tuning, logo, empty/error states | |
+| 20 | Full testing, demo flow, final README | |
+| 21-24 | Buffer | |
 
-## Realtime plan (Week 3)
+If time gets short, cut in this order: Day 18 (WebSocket), Day 14 (sub-events/sponsors), Day 15 (email broadcasts).
+Never cut: events, tiers, orders, scanner, wallet, FCM purchase alert (this is the demo).
+
+## Realtime plan (Days 16-18)
 
 FCM (push, works when the app is closed), in priority order:
 1. New ticket purchase / new order alert to the organizer
@@ -100,18 +135,27 @@ FCM (push, works when the app is closed), in priority order:
 4. Optional: demand-prediction alert ("this tier is forecast to sell out soon")
 
 WebSocket (live while the app is open), only if time is left:
-- Live check-in counter on event day (multiple scanners update each other)
-- Live sales counter on the dashboard
+- Live check-in counter on event day, live sales counter on the dashboard
 
 Backend work needed: a Firebase project, an endpoint to register the device token, and a hook in the checkout success flow that sends the push and the live update together.
 
+## How to continue in a new chat (for teammates)
+
+1. Upload this README plus fresh ZIPs of BOTH repos (the chatbot cannot open GitHub folders, only zips).
+2. Say which day from the roadmap is next.
+3. Ask for code file by file in the existing structure, each snippet in its own code block, small steps.
+4. At the end of the day, ask for the README update (Status, Roadmap, Dev log) and commit it with the code.
+
+If two people work in parallel, split by area (for example events + tiers vs scanner + wallet), use one branch per feature, and merge to `main` often to avoid conflicts.
+
 ## Dev log
 
-- Day 1: Fixed login to match the backend (username + password, accessToken/refreshToken, ORGANIZER only). Added token refresh, session restore, `api_error.dart`, full organizer endpoint constants, Android manifest setup, updated `.env.example` and this README.
-- Day 1 (later): Removed the app-side check-in radius setting (backend is the source of truth). Planned FCM/WebSocket use cases for Week 3.
-- Day 2: Applied web-panel theme (brand palette, Outfit, light/dark, gradient). Added AppMessage, AppScaffold, AppCard, router redirect with splash and session-expiry logout, bottom-nav shell, profile with sign out, restyled login.
+- Day 1: Fixed login to match the backend (username + password, accessToken/refreshToken, ORGANIZER only). Added token refresh, session restore, `api_error.dart`, full organizer endpoint constants, Android manifest setup, `.env.example`, README.
+- Day 1 (later): Removed the app-side check-in radius setting (backend is the source of truth). Planned FCM/WebSocket use cases.
+- Day 2: Web-panel theme (brand palette, Outfit, light/dark, gradient). AppMessage, AppScaffold, AppCard, router redirect with splash and session-expiry logout, bottom-nav shell, profile with sign out, restyled login.
+- Day 3: Organization model/service/provider, EventModel matched to backend EventDTO, events list with cards/status chips/pull-to-refresh, real dashboard stats, ErrorView/EmptyView, removed old attendee-side files.
 
 ## Git workflow
 
-- One branch per feature: `git checkout -b feature/events-list`
-- Commit small and often, push the branch, then merge into `main`.
+- One branch per feature or day: `git checkout -b feature/events-details`
+- Commit small and often, push the branch, open a PR into `main`, merge, then `git checkout main && git pull origin main` before starting the next branch.
