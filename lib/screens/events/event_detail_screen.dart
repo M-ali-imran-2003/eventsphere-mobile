@@ -14,6 +14,8 @@ import '../../widgets/status_chip.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_router.dart';
 import '../../providers/ticket_tier_provider.dart';
+import '../../providers/discount_code_provider.dart';
+import '../../providers/landing_page_provider.dart';
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
 
@@ -25,7 +27,18 @@ class EventDetailScreen extends ConsumerStatefulWidget {
 
 class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   bool _busy = false;
+  /// What the backend still requires before this event can be published.
+  List<String> _missingForPublish(String eventId) {
+    final tiers = ref.watch(ticketTiersProvider(eventId)).valueOrNull;
+    final landing = ref.watch(landingPageProvider(eventId));
 
+    final missing = <String>[];
+    if (tiers != null && tiers.isEmpty) missing.add('at least one ticket tier');
+    if (landing.hasValue && landing.value == null) {
+      missing.add('a landing page (design it on the web panel)');
+    }
+    return missing;
+  }
   Future<void> _togglePublish(EventModel event) async {
     final publishing = !event.isPublished;
 
@@ -159,14 +172,18 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         ],
         const SizedBox(height: 12),
         _TiersCard(eventId: event.id),
+        const SizedBox(height: 12),
+        _DiscountsCard(eventId: event.id),
+        const SizedBox(height: 12),
+        _LandingPageCard(eventId: event.id),
         const SizedBox(height: 24),
         if (canToggle) ...[
-          if (!event.isPublished)
+          if (!event.isPublished && _missingForPublish(event.id).isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'To publish, the event needs at least one ticket tier and a '
-                    'landing page (designed on the web panel).',
+                'Before publishing you still need: '
+                    '${_missingForPublish(event.id).join(' and ')}.',
                 textAlign: TextAlign.center,
                 style: textTheme.bodySmall,
               ),
@@ -307,6 +324,112 @@ class _TiersCard extends ConsumerWidget {
             ),
           ),
           const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    );
+  }
+}
+class _DiscountsCard extends ConsumerWidget {
+  const _DiscountsCard({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final codesAsync = ref.watch(discountCodesProvider(eventId));
+
+    final subtitle = codesAsync.when(
+      loading: () => 'Loading...',
+      error: (_, __) => 'Tap to manage discount codes',
+      data: (codes) {
+        if (codes.isEmpty) return 'No discount codes yet';
+        final active = codes.where((c) => c.isActive && !c.isExpired && !c.isUsedUp).length;
+        return '${codes.length} ${codes.length == 1 ? 'code' : 'codes'} • $active active';
+      },
+    );
+
+    return AppCard(
+      onTap: () => context.pushNamed(
+        AppRoutes.discountCodes,
+        pathParameters: {'eventId': eventId},
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.local_offer_rounded, color: AppColors.brand600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Discount codes',
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    );
+  }
+}
+
+class _LandingPageCard extends ConsumerWidget {
+  const _LandingPageCard({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final landingAsync = ref.watch(landingPageProvider(eventId));
+
+    IconData icon;
+    Color color;
+    String subtitle;
+
+    if (landingAsync.isLoading && !landingAsync.hasValue) {
+      icon = Icons.hourglass_top_rounded;
+      color = AppColors.brand600;
+      subtitle = 'Checking...';
+    } else if (landingAsync.hasError) {
+      icon = Icons.cloud_off_rounded;
+      color = AppColors.error;
+      subtitle = 'Could not check. Tap to try again.';
+    } else if (landingAsync.value == null) {
+      icon = Icons.warning_amber_rounded;
+      color = AppColors.warning;
+      subtitle = 'Not set up yet. Design it on the web panel, then tap here to check again.';
+    } else {
+      final slug = landingAsync.value!.slug;
+      icon = Icons.check_circle_rounded;
+      color = AppColors.success;
+      subtitle = (slug != null && slug.isNotEmpty) ? 'Ready • /$slug' : 'Ready';
+    }
+
+    return AppCard(
+      onTap: () => ref.invalidate(landingPageProvider(eventId)),
+      child: Row(
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Landing page',
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
         ],
       ),
     );

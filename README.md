@@ -43,6 +43,8 @@ Notes:
 - Update event: `PATCH /event/update-event/{id}` as multipart form (not JSON). Fields: title, categoryId, startDatetime, endDatetime, description, venue, address, city, state, country, tags (repeated field), image (file), plus web-only layoutType / typeSpecificData / lat / lon. Only fields that are sent and not blank are updated (a field cannot be cleared). Only the organization OWNER can edit. Image must be JPEG or PNG (backend checks the real content) and within the backend size limit. The app does not edit lat/lon (set on the web map), so existing coordinates are kept.
 - Sessions: access token about 5 minutes. Refresh token is a random token stored in the database with a hardcoded lifetime of 1 hour (`TokenService.createRefreshToken`; the `JWT_LONG_EXPIRY` env value is currently unused). Every login or refresh revokes all other refresh tokens of that account, so one account has one active session: do not use the same account on web and mobile at the same time.
 - Ticket tiers (organization OWNER only): `GET /event/get-all-ticket-tiers/{eventId}`, `POST /event/add-ticket-tier/{eventId}` (JSON `{ tierName, price, totalCapacity }`), `PATCH /event/update-ticket-tier/{eventId}/{tierId}`, `DELETE /event/delete-ticket-tier/{eventId}/{tierId}`. A tier has id, eventId, tierName, price, totalCapacity, quantitySold. Rules: tier name unique per event, price >= 0 (0 = free), capacity >= 1, capacity cannot go below quantitySold, a tier with sold tickets cannot be deleted. Publishing an event needs at least one tier AND a landing page designed on the web.
+- Landing page is a separate table (`LandingPage`: slug + `themeConfigJson`), designed on the web only. The app only reads status: `GET /event/get-landing-page-settings/{eventId}` returns 200 with the page or 204 when none exists. Publishing only checks that the row exists. (The event's own `typeSpecificData`/`layoutType` are different fields; the mobile edit screen never sends them, so web data is never overwritten.)
+- Discount codes (organization OWNER only): `GET /event/get-discounts/{eventId}`, `POST /event/add-discount/{eventId}`, `PUT /event/update-discount/{eventId}/{codeId}` (full update), `PATCH /event/toggle-discount-status/{eventId}/{codeId}`, `DELETE /event/delete-discount-code/{eventId}/{codeId}`. Body: `{ code, discountValue (percent 1-100), maxUses (>= 1), validUntil (future, not after the event end) }`. Codes are stored uppercase and unique per event. Max uses cannot go below timesUsed. Status values: ACTIVE / INACTIVE.
 
 ## Project structure
 
@@ -89,6 +91,7 @@ lib/
 - Date/time inputs use `AppDateTimeField`. Photos are picked with `image_picker` (gallery, max width 1600, quality 85) and uploaded as multipart through `EventService`.
 - Prices only through `formatPrice` (0 shows "Free"; currency label is `AppConstants.currencyLabel`).
 - Small forms (add/edit tier) open as a bottom sheet (`showModalBottomSheet`) and show errors inside the sheet, not in a snackbar.
+- Event details sub-sections (tiers, discounts, landing page) are summary cards on `event_detail_screen.dart` that open their own screens or re-check status.
 
 ## Auth and navigation (how it works)
 
@@ -111,6 +114,8 @@ Working:
 - Edit event (title, category, dates, description, tags, location text, cover image upload from the gallery)
 - Token refresh verified end to end (access token expiry, refresh rotation, retry of a multipart save)
 - Ticket tiers: list with sold/capacity progress, add, edit, delete (rules enforced by the backend, delete disabled when tickets are sold), tier summary card on the event details screen
+- Discount codes: list, add, edit, on/off switch, delete, with status badges (Active / Off / Expired / Used up) and the backend rules
+- Landing page status card (Ready / not set up, tap to re-check) and a Publish hint that lists only what is missing
 
 Known gaps / TODO:
 - Wallet tab is a placeholder
@@ -121,6 +126,7 @@ Known gaps / TODO:
 - Refresh token lifetime is hardcoded to 1 hour on the backend and one account has one active session; to be reviewed later.
 - Publishing still needs a landing page designed on the web panel; the app shows the backend's message if it is missing
 - Currency label is a constant (`AppConstants.currencyLabel`), set to match the web panel
+- The landing page itself is designed on the web panel only (by decision); the app only shows its status
 
 ## Roadmap (day by day, about 3 hours per day)
 
@@ -133,8 +139,8 @@ Known gaps / TODO:
 | 5     | Logo (icon, splash, login) + create event form                 | Done   |
 | 6     | Edit event, categories, image upload                           | Done   |
 | 7     | Ticket tiers                                                   | Done   |
-| 8     | Discount codes                                                 | Next   |
-| 9     | Orders and attendee list                                       |        |
+| 8     | Landing page status + discount codes                           | Done   |
+| 9     | Orders and attendee list                                       | Next   |
 | 10    | QR scanner (camera, location permission)                       |        |
 | 11    | Scanner polish, check-in roster                                |        |
 | 12    | Wallet                                                         |        |
@@ -183,6 +189,7 @@ If two people work in parallel, split by area (for example events + tiers vs sca
 - Day 5: Added logo (app icon, native splash, in-app splash, login) with light/dark variants, AppLogo widget, category model/service/provider, create-draft event form with date/time pickers, New event button on the Events tab. Fixed icon/splash cropping with padded assets (adaptive icon foreground, monochrome themed icon, Android 12 splash).
 - Day 6: Edit event screen (multipart PATCH with gallery image upload, category change, dates, location text, tags), shared AppDateTimeField, create screen refactored to use it, ApiClient retry fix for multipart bodies, friendly session-expired message, refresh logging for debugging, Edit button on event details. Token refresh tested end to end.
 - Day 7: Ticket tier model/service/provider, tiers screen with progress bars, add/edit bottom sheet form, delete with confirm, tiers summary card on event details, formatPrice helper.
+- Day 8: Landing page status (model/service/provider, status card, smarter Publish hint) and discount codes (model/service/provider, list screen with on/off switch, add/edit bottom sheet with event-end validation, delete).
 
 ## Git workflow
 

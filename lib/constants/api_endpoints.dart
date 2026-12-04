@@ -59,6 +59,7 @@ class ApiEndpoints {
   static String orders(String eventId) => '/event/orders/$eventId';
   static String getAllTickets(String eventId) => '/event/get-all-tickets/$eventId';
   static String scanTicket(String eventId) => '/event/scan-ticket/$eventId';
+  static String landingPage(String eventId) => '/event/get-landing-page-settings/$eventId';
 
   // --- Email broadcasts ---
   static String broadcast(String eventId) => '/event/send-broadcast-email/$eventId';
