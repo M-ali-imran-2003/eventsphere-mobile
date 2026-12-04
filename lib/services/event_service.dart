@@ -45,6 +45,55 @@ class EventService {
     );
   }
 
+  /// Multipart PATCH. The backend only updates fields that are sent and not
+  /// blank (so a field cannot be cleared). Only the organization OWNER can edit.
+  /// The image must be JPEG or PNG.
+  Future<void> updateEvent(
+      String eventId, {
+        String? title,
+        String? categoryId,
+        DateTime? start,
+        DateTime? end,
+        String? description,
+        String? venue,
+        String? address,
+        String? city,
+        String? state,
+        String? country,
+        List<String>? tags,
+        String? imagePath,
+      }) async {
+    final fields = <String, dynamic>{};
+
+    void put(String key, String? value) {
+      if (value != null && value.trim().isNotEmpty) fields[key] = value.trim();
+    }
+
+    put('title', title);
+    put('categoryId', categoryId);
+    put('description', description);
+    put('venue', venue);
+    put('address', address);
+    put('city', city);
+    put('state', state);
+    put('country', country);
+    if (start != null) fields['startDatetime'] = start.toIso8601String();
+    if (end != null) fields['endDatetime'] = end.toIso8601String();
+    if (tags != null && tags.isNotEmpty) fields['tags'] = tags;
+
+    if (imagePath != null) {
+      final name = imagePath.split(RegExp(r'[\\/]')).last;
+      final isPng = name.toLowerCase().endsWith('.png');
+      fields['image'] = await MultipartFile.fromFile(
+        imagePath,
+        filename: name,
+        contentType: DioMediaType('image', isPng ? 'png' : 'jpeg'),
+      );
+    }
+
+    await _dio.patch(ApiEndpoints.updateEvent(eventId), data: FormData.fromMap(fields));
+  }
+
   /// Backend rule: needs at least one ticket tier and a landing page,
   /// otherwise it returns an error message that we show to the user.
   Future<void> publishEvent(String eventId) async {

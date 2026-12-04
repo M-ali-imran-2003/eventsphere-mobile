@@ -21,6 +21,11 @@ class ApiClient {
     dio = Dio(options);
     // No interceptors: used for the refresh call and for retrying a request.
     _plainDio = Dio(options);
+    if (EnvConfig.enableApiLogging) {
+      _plainDio.interceptors.add(
+        PrettyDioLogger(requestHeader: false, requestBody: true, responseBody: true, compact: true),
+      );
+    }
 
     dio.interceptors.add(
       QueuedInterceptorsWrapper(
@@ -49,6 +54,9 @@ class ApiClient {
           final newToken = await _storage.read(AppConstants.storageAccessTokenKey);
           final retry = error.requestOptions;
           retry.headers['Authorization'] = 'Bearer $newToken';
+          // A form that was already sent cannot be reused; send a fresh copy.
+          final body = retry.data;
+          if (body is FormData) retry.data = body.clone();
           try {
             final response = await _plainDio.fetch(retry);
             return handler.resolve(response);
