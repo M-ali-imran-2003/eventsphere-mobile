@@ -6,9 +6,9 @@ import '../../providers/event_provider.dart';
 import '../../providers/organization_provider.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_message.dart';
-import '../../utils/formatters.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_date_time_field.dart';
 import '../../widgets/app_scaffold.dart';
 
 class CreateEventScreen extends ConsumerStatefulWidget {
@@ -30,47 +30,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   void dispose() {
     _titleController.dispose();
     super.dispose();
-  }
-
-  Future<DateTime?> _pickDateTime(DateTime? initial) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initial ?? today.add(const Duration(days: 1)),
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365 * 3)),
-    );
-    if (date == null || !mounted) return null;
-
-    final time = await showTimePicker(
-      context: context,
-      initialTime: initial != null
-          ? TimeOfDay.fromDateTime(initial)
-          : const TimeOfDay(hour: 18, minute: 0),
-    );
-    if (time == null) return null;
-
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
-  }
-
-  Future<void> _pickStart() async {
-    final picked = await _pickDateTime(_start);
-    if (picked == null) return;
-    setState(() {
-      _start = picked;
-      // Keep the end valid: default to 2 hours after the start.
-      if (_end == null || !_end!.isAfter(picked)) {
-        _end = picked.add(const Duration(hours: 2));
-      }
-    });
-  }
-
-  Future<void> _pickEnd() async {
-    final picked = await _pickDateTime(_end ?? _start);
-    if (picked == null) return;
-    setState(() => _end = picked);
   }
 
   Future<void> _submit() async {
@@ -189,9 +148,23 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _DateTimeField(label: 'Starts', value: _start, onTap: _pickStart),
+                AppDateTimeField(
+                  label: 'Starts',
+                  value: _start,
+                  onChanged: (picked) => setState(() {
+                    _start = picked;
+                    // Keep the end valid: default to 2 hours after the start.
+                    if (_end == null || !_end!.isAfter(picked)) {
+                      _end = picked.add(const Duration(hours: 2));
+                    }
+                  }),
+                ),
                 const SizedBox(height: 16),
-                _DateTimeField(label: 'Ends', value: _end, onTap: _pickEnd),
+                AppDateTimeField(
+                  label: 'Ends',
+                  value: _end,
+                  onChanged: (picked) => setState(() => _end = picked),
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: _submitting ? null : _submit,
@@ -206,40 +179,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DateTimeField extends StatelessWidget {
-  const _DateTimeField({
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final DateTime? value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: const Icon(Icons.calendar_today_rounded),
-        ),
-        child: Text(
-          value == null ? 'Select date & time' : formatEventDate(value!),
-          style: value == null
-              ? theme.textTheme.bodyLarge?.copyWith(color: theme.hintColor)
-              : theme.textTheme.bodyLarge,
         ),
       ),
     );

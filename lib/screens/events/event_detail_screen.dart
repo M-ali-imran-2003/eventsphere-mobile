@@ -11,6 +11,8 @@ import '../../widgets/app_scaffold.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/loading_indicator.dart';
 import '../../widgets/status_chip.dart';
+import 'package:go_router/go_router.dart';
+import '../../routes/app_router.dart';
 
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
@@ -66,7 +68,19 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     final eventAsync = ref.watch(eventDetailProvider(widget.eventId));
 
     return AppScaffold(
-      appBar: AppBar(title: const Text('Event details')),
+      appBar: AppBar(
+        title: const Text('Event details'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_rounded),
+            tooltip: 'Edit event',
+            onPressed: () => context.pushNamed(
+              AppRoutes.editEvent,
+              pathParameters: {'eventId': widget.eventId},
+            ),
+          ),
+        ],
+      ),
       body: eventAsync.when(
         skipLoadingOnReload: true,
         loading: () => const LoadingIndicator(),

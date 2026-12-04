@@ -40,6 +40,8 @@ Notes:
 - User profile: `GET /users/get-profile` returns name, username, email, phoneNo, profilePic (CNIC is intentionally not used in the app).
 - Create event: `POST /event/create-draft/{orgId}` with JSON `{ title, categoryId, startDatetime, endDatetime }` (note: lowercase "t" in `...Datetime`, ISO local time without zone). Start and end must be in the future, end after start, title unique per organization, only the organization OWNER can create. Returns plain text "Event Draft Created" (no event id).
 - Categories: `GET /categories/get-active-categories` returns `[{ id, name, code, status }]`.
+- Update event: `PATCH /event/update-event/{id}` as multipart form (not JSON). Fields: title, categoryId, startDatetime, endDatetime, description, venue, address, city, state, country, tags (repeated field), image (file), plus web-only layoutType / typeSpecificData / lat / lon. Only fields that are sent and not blank are updated (a field cannot be cleared). Only the organization OWNER can edit. Image must be JPEG or PNG (backend checks the real content) and within the backend size limit. The app does not edit lat/lon (set on the web map), so existing coordinates are kept.
+- Sessions: access token about 5 minutes. Refresh token is a random token stored in the database with a hardcoded lifetime of 1 hour (`TokenService.createRefreshToken`; the `JWT_LONG_EXPIRY` env value is currently unused). Every login or refresh revokes all other refresh tokens of that account, so one account has one active session: do not use the same account on web and mobile at the same time.
 
 ## Project structure
 
@@ -83,6 +85,7 @@ lib/
 - Remote images (avatars, covers) always go through `AppAvatar` or an `Image.network` with an `errorBuilder` placeholder.
 - Logo only through `AppLogo` (picks colored/white by theme). Used on splash and login only.
 - Forms: validate with `Validators`, show backend errors with `AppMessage.error(apiErrorMessage(e))`, disable the submit button while submitting.
+- Date/time inputs use `AppDateTimeField`. Photos are picked with `image_picker` (gallery, max width 1600, quality 85) and uploaded as multipart through `EventService`.
 
 ## Auth and navigation (how it works)
 
@@ -90,6 +93,7 @@ lib/
 - `routerProvider` redirects: logged out goes to `/login`, logged in goes to `/dashboard`, `/splash` shows while restoring.
 - `ApiClient` adds the JWT, refreshes it on 401, and if refresh fails it clears storage and bumps `sessionExpiredProvider`, which logs the user out.
 - Bottom navigation (`MainShell`): Dashboard, Events, Wallet, Profile.
+- `ApiClient` clones multipart bodies when it retries a request after a token refresh. If the refresh fails, the user is logged out and `apiErrorMessage` shows "Your session expired. Please sign in again." for 401 errors (except on the login call).
 
 ## Status
 
@@ -101,12 +105,16 @@ Working:
 - Organization image on the dashboard; profile screen with real user photo and details, plus organization card
 - Logo on app icon, native startup screen, in-app splash and login (light/dark variants)
 - Create event (draft) form with category dropdown and date/time pickers
+- Edit event (title, category, dates, description, tags, location text, cover image upload from the gallery)
+- Token refresh verified end to end (access token expiry, refresh rotation, retry of a multipart save)
 
 Known gaps / TODO:
 - Wallet tab is a placeholder
 - Old scanner screens/services are stubs from the original skeleton, rebuilt on Day 10-11
 - `register_screen.dart` is a leftover (registration happens on the web)
 - Light mode looks a bit flatter than the web panel; tune glows/cards in `app_background.dart`, `app_card.dart`, `app_colors.dart` during polish
+- Event map coordinates (lat/lon) can only be set on the web panel. iOS builds will need the photo library usage text in Info.plist for the image picker.
+- Refresh token lifetime is hardcoded to 1 hour on the backend and one account has one active session; to be reviewed later.
 
 ## Roadmap (day by day, about 3 hours per day)
 
@@ -117,8 +125,8 @@ Known gaps / TODO:
 | 3     | Organization, events list, real dashboard, cleanup             | Done   |
 | 4     | Event details, publish / unpublish, org and profile images     | Done   |
 | 5     | Logo (icon, splash, login) + create event form                 | Done   |
-| 6     | Edit event, categories, image upload                           | Next   |
-| 7     | Ticket tiers                                                   |        |
+| 6     | Edit event, categories, image upload                           | Done   |
+| 7     | Ticket tiers                                                   | Next   |
 | 8     | Discount codes                                                 |        |
 | 9     | Orders and attendee list                                       |        |
 | 10    | QR scanner (camera, location permission)                       |        |
@@ -167,6 +175,7 @@ If two people work in parallel, split by area (for example events + tiers vs sca
 - Day 3: Organization model/service/provider, EventModel matched to backend EventDTO, events list with cards/status chips/pull-to-refresh, real dashboard stats, ErrorView/EmptyView, removed old attendee-side files.
 - Day 4: Added AppAvatar, ProfileModel/service/provider, real profile screen (photo, details, organization card), organization image on the dashboard, event details screen with publish/unpublish, event card taps open the details.
 - Day 5: Added logo (app icon, native splash, in-app splash, login) with light/dark variants, AppLogo widget, category model/service/provider, create-draft event form with date/time pickers, New event button on the Events tab. Fixed icon/splash cropping with padded assets (adaptive icon foreground, monochrome themed icon, Android 12 splash).
+- Day 6: Edit event screen (multipart PATCH with gallery image upload, category change, dates, location text, tags), shared AppDateTimeField, create screen refactored to use it, ApiClient retry fix for multipart bodies, friendly session-expired message, refresh logging for debugging, Edit button on event details. Token refresh tested end to end.
 
 ## Git workflow
 
