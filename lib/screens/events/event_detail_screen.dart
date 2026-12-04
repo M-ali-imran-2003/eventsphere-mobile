@@ -13,7 +13,7 @@ import '../../widgets/loading_indicator.dart';
 import '../../widgets/status_chip.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_router.dart';
-
+import '../../providers/ticket_tier_provider.dart';
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
 
@@ -157,6 +157,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             children: event.tags.map((t) => Chip(label: Text(t))).toList(),
           ),
         ],
+        const SizedBox(height: 12),
+        _TiersCard(eventId: event.id),
         const SizedBox(height: 24),
         if (canToggle) ...[
           if (!event.isPublished)
@@ -257,6 +259,54 @@ class _InfoCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+class _TiersCard extends ConsumerWidget {
+  const _TiersCard({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final tiersAsync = ref.watch(ticketTiersProvider(eventId));
+
+    final subtitle = tiersAsync.when(
+      loading: () => 'Loading...',
+      error: (_, __) => 'Tap to manage ticket tiers',
+      data: (tiers) {
+        if (tiers.isEmpty) return 'No tiers yet. Add one to be able to publish.';
+        final sold = tiers.fold<int>(0, (sum, t) => sum + t.quantitySold);
+        return '${tiers.length} ${tiers.length == 1 ? 'tier' : 'tiers'} • $sold sold';
+      },
+    );
+
+    return AppCard(
+      onTap: () => context.pushNamed(
+        AppRoutes.ticketTiers,
+        pathParameters: {'eventId': eventId},
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.confirmation_number_rounded, color: AppColors.brand600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ticket tiers',
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
         ],
       ),
     );
