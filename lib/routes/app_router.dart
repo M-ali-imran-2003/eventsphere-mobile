@@ -15,6 +15,7 @@ import '../screens/events/event_list_screen.dart';
 import '../screens/events/event_detail_screen.dart';
 import '../screens/events/create_event_screen.dart';
 import '../screens/events/edit_event_screen.dart';
+import '../screens/tickets/ticket_tiers_screen.dart';
 /// Route names centralized here so screens navigate via
 /// context.goNamed(AppRoutes.xyz) instead of hardcoded path strings.
 class AppRoutes {
@@ -35,6 +36,7 @@ class AppRoutes {
   static const ticketDetail = 'ticketDetail';
   static const createEvent = 'createEvent';
   static const editEvent = 'editEvent';
+  static const ticketTiers = 'ticketTiers';
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -132,6 +134,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/events/:eventId/edit',
         name: AppRoutes.editEvent,
         builder: (c, s) => EditEventScreen(eventId: s.pathParameters['eventId']!),
+      ),
+      GoRoute(
+        path: '/events/:eventId/tiers',
+        name: AppRoutes.ticketTiers,
+        builder: (c, s) => TicketTiersScreen(eventId: s.pathParameters['eventId']!),
       ),
     ],
   );
