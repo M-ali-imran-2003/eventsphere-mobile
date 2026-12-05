@@ -190,6 +190,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         _OrdersCard(eventId: event.id),
         const SizedBox(height: 12),
         _AttendeesCard(eventId: event.id),
+        const SizedBox(height: 12),
+        _ScanCard(eventId: event.id),
         const SizedBox(height: 24),
         if (canToggle) ...[
           if (!event.isPublished && _missingForPublish(event.id).isNotEmpty)
@@ -566,6 +568,44 @@ class _NoLocationNotice extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScanCard extends StatelessWidget {
+  const _ScanCard({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return AppCard(
+      onTap: () => context.pushNamed(
+        AppRoutes.scanTicket,
+        pathParameters: {'eventId': eventId},
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.qr_code_scanner_rounded, color: AppColors.brand600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Scan tickets',
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text('Check in attendees at the gate', style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
         ],
       ),
     );
