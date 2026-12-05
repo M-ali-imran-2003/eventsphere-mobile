@@ -16,6 +16,9 @@ import '../../routes/app_router.dart';
 import '../../providers/ticket_tier_provider.dart';
 import '../../providers/discount_code_provider.dart';
 import '../../providers/landing_page_provider.dart';
+import '../../providers/attendee_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../utils/formatters.dart';
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
 
@@ -176,6 +179,10 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         _DiscountsCard(eventId: event.id),
         const SizedBox(height: 12),
         _LandingPageCard(eventId: event.id),
+        const SizedBox(height: 12),
+        _OrdersCard(eventId: event.id),
+        const SizedBox(height: 12),
+        _AttendeesCard(eventId: event.id),
         const SizedBox(height: 24),
         if (canToggle) ...[
           if (!event.isPublished && _missingForPublish(event.id).isNotEmpty)
@@ -430,6 +437,105 @@ class _LandingPageCard extends ConsumerWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+class _OrdersCard extends ConsumerWidget {
+  const _OrdersCard({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final ordersAsync = ref.watch(eventOrdersProvider(eventId));
+
+    final subtitle = ordersAsync.when(
+      loading: () => 'Loading...',
+      error: (_, __) => 'Tap to view orders',
+      data: (orders) {
+        if (orders.isEmpty) return 'No orders yet';
+        final revenue = orders
+            .where((o) => o.isPaid)
+            .fold<double>(0, (sum, o) => sum + o.totalAmount);
+        return '${orders.length} ${orders.length == 1 ? 'order' : 'orders'} • ${formatPrice(revenue)} paid';
+      },
+    );
+
+    return AppCard(
+      onTap: () => context.pushNamed(
+        AppRoutes.eventOrders,
+        pathParameters: {'eventId': eventId},
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.receipt_long_rounded, color: AppColors.brand600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Orders',
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttendeesCard extends ConsumerWidget {
+  const _AttendeesCard({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final ticketsAsync = ref.watch(eventAttendeesProvider(eventId));
+
+    final subtitle = ticketsAsync.when(
+      loading: () => 'Loading...',
+      error: (_, __) => 'Tap to view attendees',
+      data: (tickets) {
+        if (tickets.isEmpty) return 'No attendees yet';
+        final checkedIn = tickets.where((t) => t.isCheckedIn).length;
+        return '${tickets.length} tickets • $checkedIn checked in';
+      },
+    );
+
+    return AppCard(
+      onTap: () => context.pushNamed(
+        AppRoutes.eventAttendees,
+        pathParameters: {'eventId': eventId},
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.groups_rounded, color: AppColors.brand600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Attendees',
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
         ],
       ),
     );
