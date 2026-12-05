@@ -19,6 +19,7 @@ import '../../providers/landing_page_provider.dart';
 import '../../providers/attendee_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/event_map.dart';
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
 
@@ -157,6 +158,12 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             if (place.isNotEmpty) place,
           ],
         ),
+        const SizedBox(height: 12),
+        if (event.lat != null && event.lon != null)
+          EventMap(lat: event.lat!, lon: event.lon!)
+        else
+          const _NoLocationNotice(),
+
         if (event.description.isNotEmpty) ...[
           const SizedBox(height: 12),
           _InfoCard(
@@ -536,6 +543,29 @@ class _AttendeesCard extends ConsumerWidget {
             ),
           ),
           const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    );
+  }
+}
+class _NoLocationNotice extends StatelessWidget {
+  const _NoLocationNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'No map location is set for this event. Ticket check-in uses the '
+                  'venue location, so edit the event and choose the address from the '
+                  'search results.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
         ],
       ),
     );
