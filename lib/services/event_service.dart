@@ -60,6 +60,8 @@ class EventService {
         String? city,
         String? state,
         String? country,
+        double? lat,
+        double? lon,
         List<String>? tags,
         String? imagePath,
       }) async {
@@ -80,7 +82,10 @@ class EventService {
     if (start != null) fields['startDatetime'] = start.toIso8601String();
     if (end != null) fields['endDatetime'] = end.toIso8601String();
     if (tags != null && tags.isNotEmpty) fields['tags'] = tags;
-
+    if (lat != null && lon != null) {
+      fields['lat'] = lat;
+      fields['lon'] = lon;
+    }
     if (imagePath != null) {
       final name = imagePath.split(RegExp(r'[\\/]')).last;
       final isPng = name.toLowerCase().endsWith('.png');

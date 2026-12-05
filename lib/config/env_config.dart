@@ -25,4 +25,6 @@ class EnvConfig {
   static bool get enableApiLogging =>
       dotenv.get('ENABLE_API_LOGGING', fallback: 'true').toLowerCase() == 'true';
 
+  /// Key for the countrystatecity.in API (country / state / city lists).
+  static String get cscApiKey => dotenv.get('CSC_API_KEY', fallback: '');
 }

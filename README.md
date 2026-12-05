@@ -19,6 +19,7 @@ Notes:
 - Android main manifest has the INTERNET permission and `usesCleartextTraffic="true"` (needed for plain http during development).
 - Outfit font loads through `google_fonts` (needs internet on first run).
 - Logo files: `assets/images/logo_color.png` (light mode) and `assets/images/logo_white.png` (dark mode). After changing them run `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`, then uninstall and reinstall the app. Config lives at the bottom of `pubspec.yaml`. Icon files (`app_icon*.png`) and splash files (`splash_logo_*.png`) are padded versions made for Android's icon/splash masks; the raw logos are only used inside the app (`AppLogo`).
+- `.env` also needs `CSC_API_KEY` (countrystatecity.in key for the country/state/city pickers). Never commit the real key or paste it in chats.
 
 ## Backend facts (verified from the backend repo)
 
@@ -47,6 +48,7 @@ Notes:
 - Discount codes (organization OWNER only): `GET /event/get-discounts/{eventId}`, `POST /event/add-discount/{eventId}`, `PUT /event/update-discount/{eventId}/{codeId}` (full update), `PATCH /event/toggle-discount-status/{eventId}/{codeId}`, `DELETE /event/delete-discount-code/{eventId}/{codeId}`. Body: `{ code, discountValue (percent 1-100), maxUses (>= 1), validUntil (future, not after the event end) }`. Codes are stored uppercase and unique per event. Max uses cannot go below timesUsed. Status values: ACTIVE / INACTIVE.
 - Orders (organization OWNER only): `GET /event/orders/{eventId}` returns `[{ orderId, orderReference, buyerName, buyerEmail, buyerCnic, buyerPhone, totalAmount, paymentStatus, createdAt }]`, newest first. `paymentStatus` is SUCCESS, FAILED, CANCELLED or REFUNDED. The app does not read or show `buyerCnic`.
 - Tickets / attendees: `GET /event/get-all-tickets/{eventId}` returns `[{ ticketId, ticketReference, orderReference, eventName, eventDate, tierName, assignedName, assignedCnic, assignedEmail, assignedPhone, checkedIn, checkedInTime }]`. The boolean arrives as `checkedIn` (Lombok naming); the app accepts `checkedIn` or `isCheckedIn`. The app does not read or show `assignedCnic`.
+- Location fields of an event: `country`, `state`, `city` (names as plain text, taken from countrystatecity.in), `venue` (free text), `address` (full address text), and `lat`/`lon` (stored as a point; the update endpoint only changes the point when BOTH are sent). Check-in (`POST /event/scan-ticket/{id}`) compares the scanner's location with the event's point (`distance.radius`); an event with no point makes check-in fail on the server, so the app warns when coordinates are missing.
 
 ## Project structure
 
@@ -97,6 +99,10 @@ lib/
 - Sensitive personal data (CNIC numbers) is never read into models or shown in the app unless explicitly needed.
 - List screens with many rows use `AppSearchField` + `ChoiceChip` filters applied on the client, a summary card on top, and a bottom sheet (with `DetailRow`) for the details of one row.
 - Small colored labels use `StatusBadge`; event status uses `StatusChip`.
+- Third-party APIs (countrystatecity.in, OpenStreetMap Nominatim) use their own Dio inside their own service (`GeoService`, `PlaceSearchService`) and throw `LookupException`. Never send our JWT to them and never reuse `ApiClient` for them.
+- Nominatim rules: send a User-Agent, max 1 request per second, no search-as-you-type (search only on the Search button / keyboard search key).
+- Long pick-lists (countries, cities) use `PickerField` + `showOptionPicker` (searchable bottom sheet), cascading country, then state, then city, clearing the lower levels when a higher one changes.
+- Maps use `EventMap` (flutter_map + OpenStreetMap tiles, no API key, with attribution).
 
 ## Auth and navigation (how it works)
 
@@ -123,6 +129,8 @@ Working:
 - Landing page status card (Ready / not set up, tap to re-check) and a Publish hint that lists only what is missing
 - Orders per event: summary (count, paid revenue), search, filters, order details sheet
 - Attendees per event: checked-in progress, search, filters, ticket details sheet
+- Edit event location like the web panel: cascading country/state/city pickers, venue name, OpenStreetMap address search that fills the full address and lat/lon, map preview
+- Map with pin on the event details screen (warning card when the event has no coordinates)
 
 Known gaps / TODO:
 - Wallet tab is a placeholder
@@ -135,37 +143,40 @@ Known gaps / TODO:
 - Currency label is a constant (`AppConstants.currencyLabel`), set to match the web panel
 - The landing page itself is designed on the web panel only (by decision); the app only shows its status
 - Old attendance roster / scan screens are stubs from the original skeleton; scanner and check-in are rebuilt on Days 10-11 (the attendee list from Day 9 is reused)
+- Events created before this change may have no coordinates; open Edit event, search the address, and save so check-in works
+- OSM public tile server is for light use (fine for the FYP demo)
 
 ## Roadmap (day by day, about 3 hours per day)
 
-| Day   | Work                                                           | Status |
-|-------|----------------------------------------------------------------|--------|
-| 1     | Login fix, token refresh, endpoints                            | Done   |
-| 2     | Theme, router redirect, bottom navigation                      | Done   |
-| 3     | Organization, events list, real dashboard, cleanup             | Done   |
-| 4     | Event details, publish / unpublish, org and profile images     | Done   |
-| 5     | Logo (icon, splash, login) + create event form                 | Done   |
-| 6     | Edit event, categories, image upload                           | Done   |
-| 7     | Ticket tiers                                                   | Done   |
-| 8     | Landing page status + discount codes                           | Done   |
-| 9     | Orders and attendee list                                       | Done   |
-| 10    | QR scanner (camera, location permission)                       | Next   |
-| 11    | Scanner polish, check-in roster                                |        |
-| 12    | Wallet                                                         |        |
-| 13    | Analytics screens                                              |        |
-| 14    | Sub-events and sponsors                                        |        |
-| 15    | Profile, organization info, email broadcasts                   |        |
-| 16    | FCM part 1 (Firebase setup, backend endpoint for device token) |        |
-| 17    | FCM part 2 (new purchase, sold-out, wallet alerts)             |        |
-| 18    | WebSocket live counter (optional)                              |        |
-| 19    | Polish, light-mode tuning, logo, empty/error states            |        |
-| 20    | Full testing, demo flow, final README                          |        |
-| 21-24 | Buffer                                                         |        |
+| Day   | Work                                                                   | Status |
+|-------|------------------------------------------------------------------------|--------|
+| 1     | Login fix, token refresh, endpoints                                    | Done   |
+| 2     | Theme, router redirect, bottom navigation                              | Done   |
+| 3     | Organization, events list, real dashboard, cleanup                     | Done   |
+| 4     | Event details, publish / unpublish, org and profile images             | Done   |
+| 5     | Logo (icon, splash, login) + create event form                         | Done   |
+| 6     | Edit event, categories, image upload                                   | Done   |
+| 7     | Ticket tiers                                                           | Done   |
+| 8     | Landing page status + discount codes                                   | Done   |
+| 9     | Orders and attendee list                                               | Done   |
+| 10    | Location: country/state/city pickers, address search with lat/lon, map | Done   |
+| 11    | QR scanner (camera, location permission, geofence check)               | Next   |
+| 12    | Scanner polish + check-in roster                                       |        |
+| 13    | Wallet                                                                 |        |
+| 14    | Analytics screens                                                      |        |
+| 15    | Sub-events and sponsors                                                |        |
+| 16    | Profile, organization info, email broadcasts                           |        |
+| 17    | FCM part 1 (Firebase setup, backend endpoint for device token)         |        |
+| 18    | FCM part 2 (new purchase, sold-out, wallet alerts)                     |        |
+| 19    | WebSocket live counter (optional)                                      |        |
+| 20    | Polish, light-mode tuning, empty/error states                          |        |
+| 21    | Full testing, demo flow, final README                                  |        |
+| 22-24 | Buffer                                                                 |        |
 
-If time gets short, cut in this order: Day 18 (WebSocket), Day 14 (sub-events/sponsors), Day 15 (email broadcasts).
+If time gets short, cut in this order: Day 19 (WebSocket), Day 15 (sub-events/sponsors), Day 16 (email broadcasts).
 Never cut: events, tiers, orders, scanner, wallet, FCM purchase alert (this is the demo).
 
-## Realtime plan (Days 16-18)
+## Realtime plan (Days 17-19)
 
 FCM (push, works when the app is closed), in priority order:
 1. New ticket purchase / new order alert to the organizer
@@ -199,6 +210,7 @@ If two people work in parallel, split by area (for example events + tiers vs sca
 - Day 7: Ticket tier model/service/provider, tiers screen with progress bars, add/edit bottom sheet form, delete with confirm, tiers summary card on event details, formatPrice helper.
 - Day 8: Landing page status (model/service/provider, status card, smarter Publish hint) and discount codes (model/service/provider, list screen with on/off switch, add/edit bottom sheet with event-end validation, delete).
 - Day 9: Order and attendee models/services/providers, orders screen (summary, search, filters, details sheet), attendees screen (check-in progress, search, filters, details sheet), shared AppSearchField / DetailRow / StatusBadge, Orders and Attendees cards on event details.
+- Day 10: Location work to match the web panel: GeoService (countrystatecity.in) + PlaceSearchService (Nominatim) with their own Dio clients, cascading Country/State/City searchable pickers, venue name, address search that fills the full address and lat/lon, EventMap preview in the edit form and on event details with a warning when coordinates are missing; lat/lon now sent on update. Scanner moved to Day 11.
 
 ## Git workflow
 
