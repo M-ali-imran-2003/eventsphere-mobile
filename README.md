@@ -45,6 +45,8 @@ Notes:
 - Ticket tiers (organization OWNER only): `GET /event/get-all-ticket-tiers/{eventId}`, `POST /event/add-ticket-tier/{eventId}` (JSON `{ tierName, price, totalCapacity }`), `PATCH /event/update-ticket-tier/{eventId}/{tierId}`, `DELETE /event/delete-ticket-tier/{eventId}/{tierId}`. A tier has id, eventId, tierName, price, totalCapacity, quantitySold. Rules: tier name unique per event, price >= 0 (0 = free), capacity >= 1, capacity cannot go below quantitySold, a tier with sold tickets cannot be deleted. Publishing an event needs at least one tier AND a landing page designed on the web.
 - Landing page is a separate table (`LandingPage`: slug + `themeConfigJson`), designed on the web only. The app only reads status: `GET /event/get-landing-page-settings/{eventId}` returns 200 with the page or 204 when none exists. Publishing only checks that the row exists. (The event's own `typeSpecificData`/`layoutType` are different fields; the mobile edit screen never sends them, so web data is never overwritten.)
 - Discount codes (organization OWNER only): `GET /event/get-discounts/{eventId}`, `POST /event/add-discount/{eventId}`, `PUT /event/update-discount/{eventId}/{codeId}` (full update), `PATCH /event/toggle-discount-status/{eventId}/{codeId}`, `DELETE /event/delete-discount-code/{eventId}/{codeId}`. Body: `{ code, discountValue (percent 1-100), maxUses (>= 1), validUntil (future, not after the event end) }`. Codes are stored uppercase and unique per event. Max uses cannot go below timesUsed. Status values: ACTIVE / INACTIVE.
+- Orders (organization OWNER only): `GET /event/orders/{eventId}` returns `[{ orderId, orderReference, buyerName, buyerEmail, buyerCnic, buyerPhone, totalAmount, paymentStatus, createdAt }]`, newest first. `paymentStatus` is SUCCESS, FAILED, CANCELLED or REFUNDED. The app does not read or show `buyerCnic`.
+- Tickets / attendees: `GET /event/get-all-tickets/{eventId}` returns `[{ ticketId, ticketReference, orderReference, eventName, eventDate, tierName, assignedName, assignedCnic, assignedEmail, assignedPhone, checkedIn, checkedInTime }]`. The boolean arrives as `checkedIn` (Lombok naming); the app accepts `checkedIn` or `isCheckedIn`. The app does not read or show `assignedCnic`.
 
 ## Project structure
 
@@ -92,6 +94,9 @@ lib/
 - Prices only through `formatPrice` (0 shows "Free"; currency label is `AppConstants.currencyLabel`).
 - Small forms (add/edit tier) open as a bottom sheet (`showModalBottomSheet`) and show errors inside the sheet, not in a snackbar.
 - Event details sub-sections (tiers, discounts, landing page) are summary cards on `event_detail_screen.dart` that open their own screens or re-check status.
+- Sensitive personal data (CNIC numbers) is never read into models or shown in the app unless explicitly needed.
+- List screens with many rows use `AppSearchField` + `ChoiceChip` filters applied on the client, a summary card on top, and a bottom sheet (with `DetailRow`) for the details of one row.
+- Small colored labels use `StatusBadge`; event status uses `StatusChip`.
 
 ## Auth and navigation (how it works)
 
@@ -116,6 +121,8 @@ Working:
 - Ticket tiers: list with sold/capacity progress, add, edit, delete (rules enforced by the backend, delete disabled when tickets are sold), tier summary card on the event details screen
 - Discount codes: list, add, edit, on/off switch, delete, with status badges (Active / Off / Expired / Used up) and the backend rules
 - Landing page status card (Ready / not set up, tap to re-check) and a Publish hint that lists only what is missing
+- Orders per event: summary (count, paid revenue), search, filters, order details sheet
+- Attendees per event: checked-in progress, search, filters, ticket details sheet
 
 Known gaps / TODO:
 - Wallet tab is a placeholder
@@ -127,6 +134,7 @@ Known gaps / TODO:
 - Publishing still needs a landing page designed on the web panel; the app shows the backend's message if it is missing
 - Currency label is a constant (`AppConstants.currencyLabel`), set to match the web panel
 - The landing page itself is designed on the web panel only (by decision); the app only shows its status
+- Old attendance roster / scan screens are stubs from the original skeleton; scanner and check-in are rebuilt on Days 10-11 (the attendee list from Day 9 is reused)
 
 ## Roadmap (day by day, about 3 hours per day)
 
@@ -140,8 +148,8 @@ Known gaps / TODO:
 | 6     | Edit event, categories, image upload                           | Done   |
 | 7     | Ticket tiers                                                   | Done   |
 | 8     | Landing page status + discount codes                           | Done   |
-| 9     | Orders and attendee list                                       | Next   |
-| 10    | QR scanner (camera, location permission)                       |        |
+| 9     | Orders and attendee list                                       | Done   |
+| 10    | QR scanner (camera, location permission)                       | Next   |
 | 11    | Scanner polish, check-in roster                                |        |
 | 12    | Wallet                                                         |        |
 | 13    | Analytics screens                                              |        |
@@ -190,6 +198,7 @@ If two people work in parallel, split by area (for example events + tiers vs sca
 - Day 6: Edit event screen (multipart PATCH with gallery image upload, category change, dates, location text, tags), shared AppDateTimeField, create screen refactored to use it, ApiClient retry fix for multipart bodies, friendly session-expired message, refresh logging for debugging, Edit button on event details. Token refresh tested end to end.
 - Day 7: Ticket tier model/service/provider, tiers screen with progress bars, add/edit bottom sheet form, delete with confirm, tiers summary card on event details, formatPrice helper.
 - Day 8: Landing page status (model/service/provider, status card, smarter Publish hint) and discount codes (model/service/provider, list screen with on/off switch, add/edit bottom sheet with event-end validation, delete).
+- Day 9: Order and attendee models/services/providers, orders screen (summary, search, filters, details sheet), attendees screen (check-in progress, search, filters, details sheet), shared AppSearchField / DetailRow / StatusBadge, Orders and Attendees cards on event details.
 
 ## Git workflow
 
